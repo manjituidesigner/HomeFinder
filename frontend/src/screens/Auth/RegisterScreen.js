@@ -12,7 +12,6 @@ const RegisterScreen = ({ navigation }) => {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    email: '',
     pin: '',
     role: 'tenant',
   });
@@ -42,8 +41,6 @@ const RegisterScreen = ({ navigation }) => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const trimmedEmail = String(formData.email || '').trim();
-      const hasEmail = trimmedEmail.length > 0;
       const hasPhone = String(formData.phone || '').trim().length > 0;
 
       if (!hasPhone) {
@@ -58,7 +55,6 @@ const RegisterScreen = ({ navigation }) => {
 
       const userData = {
         name: formData.name,
-        email: hasEmail ? trimmedEmail : undefined,
         phone: combinedPhone,
         password: formData.pin,
         role: formData.role || 'tenant',
@@ -70,7 +66,8 @@ const RegisterScreen = ({ navigation }) => {
       navigation.navigate('OtpVerification', { 
         from: 'register', 
         userData, 
-        otpVia: res?.otpVia || 'sms' 
+        otpVia: res?.otpVia || 'sms',
+        devOtp: res?.devOtp,
       });
     } catch (error) {
       const errorMsg = error?.response?.data?.error || error?.message || 'Registration failed.';
@@ -163,19 +160,6 @@ const RegisterScreen = ({ navigation }) => {
                         keyboardType="phone-pad"
                       />
                     </View>
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Email Address</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="name@example.com"
-                      placeholderTextColor="#94A3B8"
-                      value={formData.email}
-                      onChangeText={(text) => setFormData({ ...formData, email: text })}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
                   </View>
 
                   <View style={styles.inputGroup}>

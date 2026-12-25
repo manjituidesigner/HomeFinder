@@ -12,7 +12,8 @@ const OtpVerificationScreen = ({ navigation, route }) => {
   const [isVerifying, setIsVerifying] = useState(false);
   const otpRefs = Array.from({ length: OTP_LENGTH }, () => useRef());
 
-  const { from, userData, forgotPayload } = route.params || {};
+  const { from, userData, forgotPayload, devOtp } = route.params || {};
+  const [displayOtp, setDisplayOtp] = useState(devOtp || '');
   const otpVia = 'sms';
 
   const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
@@ -73,16 +74,14 @@ const OtpVerificationScreen = ({ navigation, route }) => {
       }
 
       const normalizedPhone = normalizePhoneForApi(userData?.phone);
-      const normalizedEmail = normalizeEmail(userData?.email);
       const basePayload = {
         ...(userData || {}),
-        email: normalizedEmail,
         phone: normalizedPhone,
         otpVia,
       };
 
       const res = await verifySignupOtp({ ...basePayload, otp: otpCode.join('') });
-      setMessage({ type: 'success', text: 'OTP Verified! Redirecting to dashboard...' });
+      setMessage({ type: 'success', text: 'OTP Verified! Redirecting...' });
       setTimeout(() => {
         navigation.navigate('Success', { user: res.user, token: res.token });
       }, 1500);
@@ -98,19 +97,19 @@ const OtpVerificationScreen = ({ navigation, route }) => {
     try {
       if (from === 'forgot') {
         const normalizedPhone = normalizePhoneForApi(forgotPayload?.phone);
-        await forgotPasswordInitiate({
+        const res = await forgotPasswordInitiate({
           phone: normalizedPhone,
           otpVia,
         });
+        if (res?.devOtp) setDisplayOtp(res.devOtp);
       } else {
         const normalizedPhone = normalizePhoneForApi(userData?.phone);
-        const normalizedEmail = normalizeEmail(userData?.email);
-        await register({
+        const res = await register({
           ...(userData || {}),
-          email: normalizedEmail,
           phone: normalizedPhone,
           otpVia,
         });
+        if (res?.devOtp) setDisplayOtp(res.devOtp);
       }
       setTimer(45);
       setMessage({ type: 'success', text: 'A new OTP has been sent' });
@@ -141,6 +140,13 @@ const OtpVerificationScreen = ({ navigation, route }) => {
     }
   };
 
+  const fillDisplayOtp = () => {
+    if (!displayOtp) return;
+    const digits = String(displayOtp).slice(0, OTP_LENGTH).split('');
+    while (digits.length < OTP_LENGTH) digits.push('');
+    setOtpCode(digits);
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -148,6 +154,14 @@ const OtpVerificationScreen = ({ navigation, route }) => {
           <MaterialIcons name="arrow-back-ios-new" size={24} color="#140d1b" />
         </TouchableOpacity>
       </View>
+      {displayOtp ? (
+        <TouchableOpacity style={styles.devOtpBanner} onPress={fillDisplayOtp} activeOpacity={0.85}>
+          <MaterialIcons name="sms" size={18} color="#4F46E5" />
+          <Text style={styles.devOtpText}>
+            OTP Code: <Text style={styles.devOtpCode}>{displayOtp}</Text> (Tap to auto-fill)
+          </Text>
+        </TouchableOpacity>
+      ) : null}
       <View style={styles.content}>
         <View style={styles.titleContainer}>
           <Text style={styles.title}>Verify OTP</Text>
@@ -239,6 +253,30 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 16,
     paddingHorizontal: 24,
+  },
+  devOtpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    borderRadius: 12,
+    marginHorizontal: 24,
+    marginBottom: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  devOtpText: {
+    fontSize: 13,
+    color: '#312E81',
+    marginLeft: 8,
+  },
+  devOtpCode: {
+    fontWeight: '800',
+    fontSize: 15,
+    color: '#4F46E5',
+    letterSpacing: 1,
   },
   content: {
     flex: 1,

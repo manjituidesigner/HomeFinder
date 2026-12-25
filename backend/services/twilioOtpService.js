@@ -14,11 +14,14 @@ if (accountSid && authToken) {
   }
 }
 
+const getMasterOtp = () => process.env.MASTER_OTP || '060606';
+
 const sendOTP = async (phoneNumber) => {
+  const masterOtp = getMasterOtp();
   try {
     if (!client || !verifyServiceSid || !verifyServiceSid.startsWith('VA')) {
       console.log(`[TEST MODE] Twilio not configured. OTP send bypassed for ${phoneNumber}`);
-      return { success: true, status: 'pending_fallback' };
+      return { success: true, status: 'pending_fallback', devOtp: masterOtp };
     }
 
     const verification = await client.verify.v2
@@ -29,7 +32,7 @@ const sendOTP = async (phoneNumber) => {
   } catch (error) {
     console.error('Twilio Send Error (Bypassed for Master OTP):', error.message);
     // BYPASS error so frontend can reach the verification screen and user can type the Master OTP
-    return { success: true, status: 'pending_fallback', error: error.message };
+    return { success: true, status: 'pending_fallback', devOtp: masterOtp, error: error.message };
   }
 };
 

@@ -15,14 +15,23 @@ const SuccessScreen = ({ navigation, route }) => {
     }
   };
 
+  const roleLabel = user?.role
+    ? user.role.charAt(0).toUpperCase() + user.role.slice(1)
+    : 'Member';
+
   return (
     <View style={styles.container}>
       <View style={styles.iconContainer}>
         <MaterialIcons name="check-circle" size={80} color="#8B5CF6" />
       </View>
-      <Text style={styles.title}>Registration Successful</Text>
+      <Text style={styles.title}>
+        {user?.name ? `Welcome, ${user.name}!` : 'Welcome to Rently!'}
+      </Text>
+      <View style={styles.roleBadge}>
+        <Text style={styles.roleBadgeText}>{roleLabel} Account Verified</Text>
+      </View>
       <Text style={styles.text}>
-        Thank you for joining our community. Your property management journey starts now.
+        Thank you for joining our community. Your account is verified and ready to get started.
       </Text>
       <TouchableOpacity style={styles.getStartedButton} onPress={handleGetStarted}>
         <Text style={styles.getStartedText}>Get Started</Text>
@@ -48,12 +57,24 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   title: {
-    fontSize: 48,
+    fontSize: 36,
     fontWeight: '900',
     color: '#000000',
     textAlign: 'center',
-    lineHeight: 52.8,
-    marginBottom: 24,
+    lineHeight: 42,
+    marginBottom: 14,
+  },
+  roleBadge: {
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginBottom: 20,
+  },
+  roleBadgeText: {
+    color: '#6D28D9',
+    fontSize: 13,
+    fontWeight: '700',
   },
   text: {
     fontSize: 16,

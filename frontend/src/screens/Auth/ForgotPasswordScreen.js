@@ -29,8 +29,8 @@ const ForgotPasswordScreen = ({ navigation }) => {
       const res = await forgotPasswordInitiate(payload);
       navigation.navigate('OtpVerification', {
         from: 'forgot',
+        devOtp: res?.devOtp,
         forgotPayload: {
-          email: res?.email,
           phone: res?.phone || normalizedPhone,
           otpVia: 'sms',
         },

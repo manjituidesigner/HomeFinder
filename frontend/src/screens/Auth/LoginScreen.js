@@ -6,16 +6,12 @@ import { login } from '../../services/authService';
 import { setAuthSession } from '../../services/authStorage';
 
 const LoginScreen = ({ navigation }) => {
-  const [loginMethod, setLoginMethod] = useState('phone');
   const [countryCode] = useState('+91');
   const [mobileNumber, setMobileNumber] = useState('');
-  const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
-
-  const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
 
   const normalizeIndianPhone = (cc, localNumber) => {
     const digits = String(localNumber || '').replace(/\D/g, '');
@@ -30,30 +26,20 @@ const LoginScreen = ({ navigation }) => {
     setMessage({ type: '', text: '' });
     setIsSubmitting(true);
     try {
-      let payload;
-      if (loginMethod === 'email') {
-        const normalizedEmail = normalizeEmail(email);
-        if (!normalizedEmail) {
-          setMessage({ type: 'error', text: 'Enter a valid email address.' });
-          setIsSubmitting(false);
-          return;
-        }
-        payload = { email: normalizedEmail, pin: String(pin) };
-      } else {
-        const normalizedPhone = normalizeIndianPhone(countryCode, mobileNumber);
-        if (!normalizedPhone) {
-          setMessage({ type: 'error', text: 'Enter a valid 10-digit mobile number.' });
-          setIsSubmitting(false);
-          return;
-        }
-        payload = { phone: normalizedPhone, pin: String(pin) };
-      }
-
-      if (!pin || String(pin).length < 4) {
-        setMessage({ type: 'error', text: 'Enter your 4-digit PIN.' });
+      const normalizedPhone = normalizeIndianPhone(countryCode, mobileNumber);
+      if (!normalizedPhone) {
+        setMessage({ type: 'error', text: 'Enter a valid 10-digit mobile number.' });
         setIsSubmitting(false);
         return;
       }
+
+      if (!pin || String(pin).length < 4) {
+        setMessage({ type: 'error', text: 'Enter your PIN.' });
+        setIsSubmitting(false);
+        return;
+      }
+
+      const payload = { phone: normalizedPhone, pin: String(pin) };
 
       const res = await login(payload);
       if (!res?.token) {
@@ -100,37 +86,6 @@ const LoginScreen = ({ navigation }) => {
           ) : null}
 
           <View style={styles.form}>
-            <View style={styles.methodToggle}>
-              <TouchableOpacity
-                style={[styles.methodTab, loginMethod === 'phone' && styles.methodTabActive]}
-                onPress={() => setLoginMethod('phone')}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.methodTabText, loginMethod === 'phone' && styles.methodTabTextActive]}>Phone</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.methodTab, loginMethod === 'email' && styles.methodTabActive]}
-                onPress={() => setLoginMethod('email')}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.methodTabText, loginMethod === 'email' && styles.methodTabTextActive]}>Email</Text>
-              </TouchableOpacity>
-            </View>
-
-            {loginMethod === 'email' ? (
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Email Address</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="name@company.com"
-                  placeholderTextColor="#94A3B8"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-              </View>
-            ) : (
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Mobile Number</Text>
               <View style={styles.phoneRow}>
@@ -148,7 +103,6 @@ const LoginScreen = ({ navigation }) => {
                 />
               </View>
             </View>
-            )}
 
             <View style={styles.inputGroup}>
               <View style={styles.passwordHeader}>

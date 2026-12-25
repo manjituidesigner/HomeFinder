@@ -61,6 +61,7 @@ exports.signupInitiate = async (req, res) => {
       phone: normalizedPhone,
       otpSent: true,
       otpStatus: otpResult?.status,
+      ...(otpResult?.devOtp ? { devOtp: otpResult.devOtp } : {}),
     });
   } catch (error) {
     console.error('[Signup Initiate Error]:', error);
@@ -162,6 +163,7 @@ exports.forgotPasswordInitiate = async (req, res) => {
       message: 'OTP sent for password reset',
       phone: phoneCheck.phone,
       otpStatus: otpResult?.status,
+      ...(otpResult?.devOtp ? { devOtp: otpResult.devOtp } : {}),
     });
   } catch (error) {
     console.error('[Forgot Password Error]:', error);
