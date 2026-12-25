@@ -1,9 +1,8 @@
 const express = require('express');
-const functions = require('firebase-functions');
 const cors = require('cors');
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
-require('./config/firebase'); // Initialize Firebase Admin SDK
+const { pool, isConfigured } = require('./config/db');
 
 const app = express();
 
@@ -43,7 +42,25 @@ app.use('/api/auth', authRoutes);
 app.use('/api/properties', propertyRoutes);
 app.use('/api/tenants', tenantRoutes);
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok', database: 'firebase' }));
+app.get('/api/health', async (req, res) => {
+  if (!isConfigured()) {
+    return res.status(503).json({
+      status: 'error',
+      database: 'not_configured',
+      message: 'DATABASE_URL environment variable is not set',
+    });
+  }
+  try {
+    await pool.query('SELECT 1');
+    return res.json({ status: 'ok', database: 'neon-postgresql' });
+  } catch (error) {
+    return res.status(500).json({
+      status: 'error',
+      database: 'neon-postgresql',
+      message: error.message,
+    });
+  }
+});
 
 // Central error handler
 app.use((err, req, res, next) => {
@@ -55,7 +72,7 @@ app.use((err, req, res, next) => {
 const basePort = Number(process.env.PORT) || 3001;
 
 const listenWithRetry = (port, remainingAttempts) => {
-  const server = app.listen(port, () => console.log(`Rently backend listening on ${port} (Firebase Mode)`));
+  const server = app.listen(port, () => console.log(`Rently backend listening on ${port} (Neon PostgreSQL Mode)`));
   server.on('error', (err) => {
     if (err && err.code === 'EADDRINUSE' && remainingAttempts > 0) {
       server.close(() => listenWithRetry(port + 1, remainingAttempts - 1));
@@ -70,4 +87,3 @@ if (require.main === module) {
 }
 
 module.exports = app;
-exports.api = functions.https.onRequest(app);

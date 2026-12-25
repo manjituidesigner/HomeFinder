@@ -1,15 +1,22 @@
-// Property controller with Firestore
-const { db } = require('../config/firebase');
+// Property controller with Neon PostgreSQL
+const { query, isConfigured } = require('../config/db');
 const { uploadImage } = require('../services/imageService');
 const fs = require('fs');
 const path = require('path');
 
+const formatProperty = (row) => ({
+  id: String(row.id),
+  ...(row.data || {}),
+  images: row.images || [],
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
 exports.getProperties = async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ error: 'Firebase not initialized' });
-    const snapshot = await db.collection('properties').get();
-    const properties = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    res.json(properties);
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL not initialized' });
+    const result = await query('SELECT id, data, images, created_at, updated_at FROM properties ORDER BY created_at DESC');
+    res.json(result.rows.map(formatProperty));
   } catch (error) {
     console.error('Error fetching properties:', error);
     res.status(500).json({ error: 'Failed to fetch properties' });
@@ -18,12 +25,16 @@ exports.getProperties = async (req, res) => {
 
 exports.getPropertyById = async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ error: 'Firebase not initialized' });
-    const doc = await db.collection('properties').doc(req.params.id).get();
-    if (!doc.exists) {
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL not initialized' });
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
       return res.status(404).json({ error: 'Property not found' });
     }
-    res.json({ id: doc.id, ...doc.data() });
+    const result = await query('SELECT id, data, images, created_at, updated_at FROM properties WHERE id = $1 LIMIT 1', [id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Property not found' });
+    }
+    res.json(formatProperty(result.rows[0]));
   } catch (error) {
     console.error('Error fetching property:', error);
     res.status(500).json({ error: 'Failed to fetch property' });
@@ -32,11 +43,11 @@ exports.getPropertyById = async (req, res) => {
 
 exports.createProperty = async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ error: 'Firebase not initialized' });
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL not initialized' });
     const propertyData = { ...req.body };
-    
+
     // Parse stringified JSON fields from FormData
-    ['amenities', 'customCharges', 'images'].forEach(field => {
+    ['amenities', 'customCharges', 'images'].forEach((field) => {
       if (typeof propertyData[field] === 'string') {
         try {
           propertyData[field] = JSON.parse(propertyData[field]);
@@ -46,13 +57,13 @@ exports.createProperty = async (req, res) => {
       }
     });
 
-    let imageUrls = [];
+    const imageUrls = Array.isArray(propertyData.images) ? [...propertyData.images] : [];
 
     if (req.files && req.files.length > 0) {
       const os = require('os');
       for (const file of req.files) {
         const tempDir = os.tmpdir();
-        const uniqueName = Date.now() + '-' + Math.round(Math.random() * 1E9) + path.extname(file.originalname);
+        const uniqueName = Date.now() + '-' + Math.round(Math.random() * 1e9) + path.extname(file.originalname);
         const tempPath = path.join(tempDir, uniqueName);
         fs.writeFileSync(tempPath, file.buffer);
         const uploadResult = await uploadImage(tempPath, 'properties');
@@ -61,12 +72,16 @@ exports.createProperty = async (req, res) => {
       }
     }
 
-    propertyData.images = imageUrls;
-    propertyData.createdAt = new Date();
-    propertyData.updatedAt = new Date();
+    delete propertyData.images;
 
-    const docRef = await db.collection('properties').add(propertyData);
-    res.status(201).json({ id: docRef.id, ...propertyData });
+    const result = await query(
+      `INSERT INTO properties (data, images)
+       VALUES ($1::jsonb, $2::jsonb)
+       RETURNING id, data, images, created_at, updated_at`,
+      [JSON.stringify(propertyData), JSON.stringify(imageUrls)]
+    );
+
+    res.status(201).json(formatProperty(result.rows[0]));
   } catch (error) {
     console.error('Error creating property:', error);
     res.status(500).json({ error: 'Failed to create property' });
@@ -75,11 +90,37 @@ exports.createProperty = async (req, res) => {
 
 exports.updateProperty = async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ error: 'Firebase not initialized' });
-    const id = req.params.id;
-    await db.collection('properties').doc(id).update({ ...req.body, updatedAt: new Date() });
-    const updated = await db.collection('properties').doc(id).get();
-    res.json({ id: updated.id, ...updated.data() });
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL not initialized' });
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(404).json({ error: 'Property not found' });
+    }
+
+    const updateFields = { ...req.body };
+    const hasImages = Array.isArray(updateFields.images);
+    const imagesValue = hasImages ? updateFields.images : null;
+    delete updateFields.images;
+
+    const result = hasImages
+      ? await query(
+          `UPDATE properties
+           SET data = data || $1::jsonb, images = $2::jsonb, updated_at = NOW()
+           WHERE id = $3
+           RETURNING id, data, images, created_at, updated_at`,
+          [JSON.stringify(updateFields), JSON.stringify(imagesValue), id]
+        )
+      : await query(
+          `UPDATE properties
+           SET data = data || $1::jsonb, updated_at = NOW()
+           WHERE id = $2
+           RETURNING id, data, images, created_at, updated_at`,
+          [JSON.stringify(updateFields), id]
+        );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Property not found' });
+    }
+    res.json(formatProperty(result.rows[0]));
   } catch (error) {
     console.error('Error updating property:', error);
     res.status(500).json({ error: 'Failed to update property' });
@@ -88,8 +129,12 @@ exports.updateProperty = async (req, res) => {
 
 exports.deleteProperty = async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ error: 'Firebase not initialized' });
-    await db.collection('properties').doc(req.params.id).delete();
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL not initialized' });
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(404).json({ error: 'Property not found' });
+    }
+    await query('DELETE FROM properties WHERE id = $1', [id]);
     res.status(204).send();
   } catch (error) {
     console.error('Error deleting property:', error);

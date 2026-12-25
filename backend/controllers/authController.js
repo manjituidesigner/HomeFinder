@@ -1,12 +1,12 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { sendOTP, verifyOTP } = require('../services/twilioOtpService');
-const { db } = require('../config/firebase');
+const { query, isConfigured } = require('../config/db');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 const DEFAULT_COUNTRY_CODE = process.env.DEFAULT_COUNTRY_CODE || '91';
 
-const normalizeEmail = (email) => email ? String(email).trim().toLowerCase() : null;
+const normalizeEmail = (email) => (email ? String(email).trim().toLowerCase() : null);
 
 const ensurePhone = (phone) => {
   if (!phone) return { ok: false, error: 'Phone is required' };
@@ -35,27 +35,28 @@ exports.signupInitiate = async (req, res) => {
     const normalizedPhone = phoneCheck.phone;
     const normalizedEmail = normalizeEmail(email);
 
-    if (!db) return res.status(503).json({ error: 'Firebase Database not initialized' });
-
-    // Existing User Check
-    const usersCol = db.collection('users');
-    let exists = false;
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL Database not configured' });
 
     if (normalizedEmail) {
-      const emailSnap = await usersCol.where('email', '==', normalizedEmail).get();
-      if (!emailSnap.empty) exists = true;
-    }
-    if (!exists) {
-      const phoneSnap = await usersCol.where('phone', '==', normalizedPhone).get();
-      if (!phoneSnap.empty) exists = true;
+      const existing = await query(
+        'SELECT id FROM users WHERE email = $1 OR phone = $2 LIMIT 1',
+        [normalizedEmail, normalizedPhone]
+      );
+      if (existing.rows.length > 0) {
+        return res.status(400).json({ error: 'User with this email or phone already exists' });
+      }
+    } else {
+      const existing = await query(
+        'SELECT id FROM users WHERE phone = $1 LIMIT 1',
+        [normalizedPhone]
+      );
+      if (existing.rows.length > 0) {
+        return res.status(400).json({ error: 'User with this email or phone already exists' });
+      }
     }
 
-    if (exists) return res.status(400).json({ error: 'User with this email or phone already exists' });
-
-    // Send OTP
     await sendOTP(normalizedPhone);
     res.status(200).json({ message: 'OTP sent successfully', phone: normalizedPhone, otpSent: true });
-
   } catch (error) {
     console.error('[Signup Initiate Error]:', error);
     res.status(500).json({ error: error.message || 'Server error during signup initiate' });
@@ -69,33 +70,39 @@ exports.signupVerifyOTP = async (req, res) => {
     const code = otpSms || otp;
 
     if (!code) return res.status(400).json({ error: 'OTP is required' });
-    
+
     const phoneCheck = ensurePhone(phone);
     if (!phoneCheck.ok) return res.status(400).json({ error: phoneCheck.error });
     const normalizedPhone = phoneCheck.phone;
+    const normalizedEmail = normalizeEmail(email);
 
     const isVerified = await verifyOTP(normalizedPhone, code);
     if (!isVerified) return res.status(400).json({ error: 'Invalid or expired OTP' });
 
     const hashedPassword = await bcrypt.hash(String(password), 10);
-    const userData = {
-      name,
-      email: normalizeEmail(email),
-      phone: normalizedPhone,
-      password: hashedPassword,
-      role: role || 'tenant',
-      verified: true,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
+    const userRole = role || 'tenant';
 
-    const docRef = await db.collection('users').add(userData);
-    const token = jwt.sign({ id: docRef.id, role: userData.role }, JWT_SECRET, { expiresIn: '7d' });
+    const result = await query(
+      `INSERT INTO users (name, email, phone, password, role, verified)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
+       RETURNING id, name, role`,
+      [name, normalizedEmail, normalizedPhone, hashedPassword, userRole]
+    );
 
-    res.status(201).json({ message: 'Registration successful', user: { id: docRef.id, name, role }, token });
+    const createdUser = result.rows[0];
+    const userId = String(createdUser.id);
+    const token = jwt.sign({ id: userId, role: createdUser.role }, JWT_SECRET, { expiresIn: '7d' });
 
+    res.status(201).json({
+      message: 'Registration successful',
+      user: { id: userId, name: createdUser.name, role: createdUser.role },
+      token,
+    });
   } catch (error) {
     console.error('[Signup Verify Error]:', error);
+    if (error.code === '23505') {
+      return res.status(400).json({ error: 'User with this email or phone already exists' });
+    }
     res.status(500).json({ error: 'Failed to complete registration' });
   }
 };
@@ -107,31 +114,28 @@ exports.login = async (req, res) => {
     const secret = pin || password;
 
     if (!secret) return res.status(400).json({ error: 'Password or PIN is required' });
+    if (!isConfigured()) return res.status(503).json({ error: 'PostgreSQL Database not configured' });
 
-    let query = db.collection('users');
-    let snapshot;
-
+    let result;
     if (phone) {
       const phoneCheck = ensurePhone(phone);
       if (!phoneCheck.ok) return res.status(400).json({ error: phoneCheck.error });
-      snapshot = await query.where('phone', '==', phoneCheck.phone).limit(1).get();
+      result = await query('SELECT id, name, role, password FROM users WHERE phone = $1 LIMIT 1', [phoneCheck.phone]);
     } else if (email) {
-      snapshot = await query.where('email', '==', normalizeEmail(email)).limit(1).get();
+      result = await query('SELECT id, name, role, password FROM users WHERE email = $1 LIMIT 1', [normalizeEmail(email)]);
     } else {
       return res.status(400).json({ error: 'Email or Phone is required' });
     }
 
-    if (snapshot.empty) return res.status(401).json({ error: 'Invalid credentials' });
+    if (result.rows.length === 0) return res.status(401).json({ error: 'Invalid credentials' });
 
-    const userDoc = snapshot.docs[0];
-    const user = userDoc.data();
-
+    const user = result.rows[0];
     const isMatch = await bcrypt.compare(String(secret), user.password);
     if (!isMatch) return res.status(401).json({ error: 'Invalid credentials' });
 
-    const token = jwt.sign({ id: userDoc.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
-    res.json({ message: 'Login successful', user: { id: userDoc.id, name: user.name, role: user.role }, token });
-
+    const userId = String(user.id);
+    const token = jwt.sign({ id: userId, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ message: 'Login successful', user: { id: userId, name: user.name, role: user.role }, token });
   } catch (error) {
     console.error('[Login Error]:', error);
     res.status(500).json({ error: 'Login failed' });
@@ -145,8 +149,8 @@ exports.forgotPasswordInitiate = async (req, res) => {
     const phoneCheck = ensurePhone(phone);
     if (!phoneCheck.ok) return res.status(400).json({ error: phoneCheck.error });
 
-    const snapshot = await db.collection('users').where('phone', '==', phoneCheck.phone).limit(1).get();
-    if (snapshot.empty) return res.status(404).json({ error: 'No user found with this phone number' });
+    const result = await query('SELECT id FROM users WHERE phone = $1 LIMIT 1', [phoneCheck.phone]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'No user found with this phone number' });
 
     await sendOTP(phoneCheck.phone);
     res.json({ message: 'OTP sent for password reset', phone: phoneCheck.phone });
@@ -167,9 +171,10 @@ exports.forgotPasswordVerifyOTP = async (req, res) => {
     const isVerified = await verifyOTP(phoneCheck.phone, code);
     if (!isVerified) return res.status(400).json({ error: 'Invalid or expired OTP' });
 
-    const snapshot = await db.collection('users').where('phone', '==', phoneCheck.phone).limit(1).get();
-    const resetToken = jwt.sign({ id: snapshot.docs[0].id, purpose: 'reset' }, JWT_SECRET, { expiresIn: '15m' });
+    const result = await query('SELECT id FROM users WHERE phone = $1 LIMIT 1', [phoneCheck.phone]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'No user found with this phone number' });
 
+    const resetToken = jwt.sign({ id: String(result.rows[0].id), purpose: 'reset' }, JWT_SECRET, { expiresIn: '15m' });
     res.json({ message: 'OTP verified', resetToken });
   } catch (error) {
     console.error('[Forgot Password Verify Error]:', error);
@@ -187,7 +192,7 @@ exports.resetPassword = async (req, res) => {
     if (decoded.purpose !== 'reset') return res.status(400).json({ error: 'Invalid reset token' });
 
     const hashedPassword = await bcrypt.hash(String(newPassword), 10);
-    await db.collection('users').doc(decoded.id).update({ password: hashedPassword, updatedAt: new Date() });
+    await query('UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2', [hashedPassword, decoded.id]);
 
     res.json({ message: 'Password reset successful' });
   } catch (error) {
@@ -195,19 +200,20 @@ exports.resetPassword = async (req, res) => {
     res.status(400).json({ error: 'Token expired or invalid' });
   }
 };
+
 // Delete Account Initiate
 exports.deleteAccountInitiate = async (req, res) => {
   try {
     const token = req.header('Authorization')?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ error: 'Access denied' });
-    
+
     const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.id;
 
-    const userDoc = await db.collection('users').doc(userId).get();
-    if (!userDoc.exists) return res.status(404).json({ error: 'User not found' });
+    const result = await query('SELECT id, phone FROM users WHERE id = $1 LIMIT 1', [userId]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'User not found' });
 
-    const phone = userDoc.data().phone;
+    const phone = result.rows[0].phone;
     if (!phone) return res.status(400).json({ error: 'No phone number attached to this account' });
 
     await sendOTP(phone);
@@ -223,23 +229,21 @@ exports.deleteAccountVerify = async (req, res) => {
   try {
     const token = req.header('Authorization')?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ error: 'Access denied' });
-    
+
     const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.id;
 
     const { otp } = req.body;
     if (!otp) return res.status(400).json({ error: 'OTP is required' });
 
-    const userDoc = await db.collection('users').doc(userId).get();
-    if (!userDoc.exists) return res.status(404).json({ error: 'User not found' });
-    
-    const phone = userDoc.data().phone;
+    const result = await query('SELECT id, phone FROM users WHERE id = $1 LIMIT 1', [userId]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+
+    const phone = result.rows[0].phone;
     const isVerified = await verifyOTP(phone, otp);
     if (!isVerified) return res.status(400).json({ error: 'Invalid or expired OTP' });
 
-    // OTP Verified, Delete the user document
-    await db.collection('users').doc(userId).delete();
-    
+    await query('DELETE FROM users WHERE id = $1', [userId]);
     res.json({ message: 'Account deleted successfully' });
   } catch (error) {
     console.error('[Delete Account Verify Error]:', error);
