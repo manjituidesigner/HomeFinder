@@ -1,8 +1,49 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Platform, KeyboardAvoidingView } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Platform,
+  KeyboardAvoidingView,
+  SafeAreaView,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { register } from '../../services/authService';
+
+const ROLES = [
+  {
+    key: 'tenant',
+    label: 'Tenant',
+    desc: 'Find rentals or homes to buy, place bids, and sign agreements.',
+    icon: 'vpn-key',
+    color: '#7C3AED',
+  },
+  {
+    key: 'owner',
+    label: 'Owner',
+    desc: 'List rooms or flats, review tenant history, track rent & reminders.',
+    icon: 'apartment',
+    color: '#6D28D9',
+  },
+  {
+    key: 'broker',
+    label: 'Broker',
+    desc: 'Manage client portfolios, facilitate deals, and build verified ratings.',
+    icon: 'handshake',
+    color: '#0D9488',
+  },
+  {
+    key: 'admin',
+    label: 'Admin',
+    desc: 'Manage platform listings, verifications, and community safety.',
+    icon: 'admin-panel-settings',
+    color: '#D97706',
+  },
+];
 
 const RegisterScreen = ({ navigation }) => {
   const [step, setStep] = useState(1);
@@ -29,6 +70,10 @@ const RegisterScreen = ({ navigation }) => {
         setErrorMessage('Please enter your name, phone, and PIN');
         return;
       }
+      if (String(formData.pin).length < 4) {
+        setErrorMessage('PIN must be at least 4 digits');
+        return;
+      }
       setErrorMessage('');
       setStep(2);
     } else if (step === 2) {
@@ -42,7 +87,6 @@ const RegisterScreen = ({ navigation }) => {
     setErrorMessage('');
     try {
       const hasPhone = String(formData.phone || '').trim().length > 0;
-
       if (!hasPhone) {
         setErrorMessage('Please enter your phone number');
         setIsLoading(false);
@@ -50,11 +94,11 @@ const RegisterScreen = ({ navigation }) => {
       }
 
       const normalizedCountryCode = String(countryCode).trim();
-      const normalizedLocalPhone = String(formData.phone).trim();
+      const normalizedLocalPhone = String(formData.phone).trim().replace(/\D/g, '');
       const combinedPhone = `${normalizedCountryCode}${normalizedLocalPhone}`;
 
       const userData = {
-        name: formData.name,
+        name: formData.name.trim(),
         phone: combinedPhone,
         password: formData.pin,
         role: formData.role || 'tenant',
@@ -62,10 +106,10 @@ const RegisterScreen = ({ navigation }) => {
       };
 
       const res = await register(userData);
-      
-      navigation.navigate('OtpVerification', { 
-        from: 'register', 
-        userData, 
+
+      navigation.navigate('OtpVerification', {
+        from: 'register',
+        userData,
         otpVia: res?.otpVia || 'sms',
         devOtp: res?.devOtp,
       });
@@ -77,61 +121,66 @@ const RegisterScreen = ({ navigation }) => {
     }
   };
 
-  const selectRole = (role) => {
-    setFormData({ ...formData, role });
-  };
-
-  if (step === 4) {
-    return (
-      <LinearGradient colors={['#eef2ff', '#e0e7ff', '#faf5ff']} style={styles.container}>
-        <View style={styles.successContainer}>
-          <View style={styles.iconContainer}>
-            <MaterialIcons name="check-circle" size={80} color="#8B5CF6" />
-          </View>
-          <Text style={styles.successTitle}>Registration Successful</Text>
-          <Text style={styles.successText}>
-            Thank you for joining our community. Your property management journey starts now.
-          </Text>
-          <TouchableOpacity style={styles.getStartedButton} onPress={() => navigation.navigate('Login')}>
-            <Text style={styles.getStartedText}>Get Started</Text>
-            <MaterialIcons name="arrow-forward" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
-    );
-  }
-
   return (
-    <LinearGradient colors={['#eef2ff', '#e0e7ff', '#faf5ff']} style={styles.container}>
-      <KeyboardAvoidingView 
-        style={styles.keyboardView} 
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false} ref={scrollViewRef}>
-          <View style={styles.card}>
-            {step === 1 && (
-              <>
-                <View style={styles.titleContainer}>
-                  <Text style={styles.title}>Join Us Today</Text>
-                  <Text style={styles.subtitle}>
-                    Create your account to start managing or renting properties seamlessly.
-                  </Text>
+    <LinearGradient
+      colors={['#FDFBF9', '#F5F0FF', '#EFE8FF']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.container}
+    >
+      <SafeAreaView style={{ flex: 1 }}>
+        <KeyboardAvoidingView
+          style={styles.keyboardView}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.contentContainer}
+            showsVerticalScrollIndicator={false}
+            ref={scrollViewRef}
+          >
+            <View style={styles.shell}>
+              {/* Top Navigation + Step Indicator */}
+              <View style={styles.topRow}>
+                <TouchableOpacity
+                  style={styles.circleBackBtn}
+                  onPress={() => (step === 2 ? setStep(1) : navigation.goBack())}
+                  activeOpacity={0.8}
+                >
+                  <MaterialIcons name="arrow-back" size={20} color="#18181B" />
+                </TouchableOpacity>
+                <View style={styles.stepPill}>
+                  <Text style={styles.stepPillText}>Step {step} of 2</Text>
                 </View>
+              </View>
 
-                {errorMessage ? (
-                  <View style={styles.errorContainer}>
-                    <MaterialIcons name="error-outline" size={18} color="#DC2626" />
-                    <Text style={styles.errorText}>{errorMessage}</Text>
+              {/* Progress Bars */}
+              <View style={styles.progressBars}>
+                <View style={[styles.progressSegment, styles.progressActive]} />
+                <View style={[styles.progressSegment, step === 2 && styles.progressActive]} />
+              </View>
+
+              {step === 1 ? (
+                <View style={styles.card}>
+                  <View style={styles.titleContainer}>
+                    <Text style={styles.title}>Create Account</Text>
+                    <Text style={styles.subtitle}>
+                      Register with your phone number to start renting or managing properties.
+                    </Text>
                   </View>
-                ) : null}
 
-                <View style={styles.form}>
+                  {errorMessage ? (
+                    <View style={styles.errorContainer}>
+                      <MaterialIcons name="error-outline" size={18} color="#DC2626" />
+                      <Text style={styles.errorText}>{errorMessage}</Text>
+                    </View>
+                  ) : null}
+
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>Full Name</Text>
                     <TextInput
                       style={styles.input}
                       placeholder="John Doe"
-                      placeholderTextColor="#94A3B8"
+                      placeholderTextColor="#A1A1AA"
                       value={formData.name}
                       onChangeText={(text) => setFormData({ ...formData, name: text })}
                     />
@@ -144,33 +193,30 @@ const RegisterScreen = ({ navigation }) => {
                         <TextInput
                           style={styles.countryCodeText}
                           placeholder="+91"
-                          placeholderTextColor="#94A3B8"
+                          placeholderTextColor="#A1A1AA"
                           value={countryCode}
-                          onChangeText={(text) => setCountryCode(text)}
+                          onChangeText={setCountryCode}
                           keyboardType="phone-pad"
-                          autoCapitalize="none"
                         />
                       </View>
                       <TextInput
-                        style={[styles.input, styles.mobileInput]}
-                        placeholder="00000 00000"
-                        placeholderTextColor="#94A3B8"
+                        style={styles.mobileInput}
+                        placeholder="98765 43210"
+                        placeholderTextColor="#A1A1AA"
                         value={formData.phone}
                         onChangeText={(text) => setFormData({ ...formData, phone: text })}
                         keyboardType="phone-pad"
+                        maxLength={10}
                       />
                     </View>
                   </View>
 
                   <View style={styles.inputGroup}>
-                    <View style={styles.pinHeader}>
-                      <Text style={styles.label}>Set 6-Digit PIN</Text>
-                      <MaterialIcons name="info-outline" size={16} color="#94A3B8" />
-                    </View>
+                    <Text style={styles.label}>Set 6-Digit PIN</Text>
                     <TextInput
                       style={styles.input}
                       placeholder="Enter 6-digit PIN"
-                      placeholderTextColor="#94A3B8"
+                      placeholderTextColor="#A1A1AA"
                       value={formData.pin}
                       onChangeText={(text) => setFormData({ ...formData, pin: text })}
                       keyboardType="numeric"
@@ -179,93 +225,94 @@ const RegisterScreen = ({ navigation }) => {
                     />
                   </View>
                 </View>
-              </>
-            )}
-
-            {step === 2 && (
-              <>
-                <View style={styles.titleContainer}>
-                  <Text style={styles.title}>Choose Your Path</Text>
-                  <Text style={styles.subtitle}>
-                    Select the account type that best describes you.
-                  </Text>
-                </View>
-
-                {errorMessage ? (
-                  <View style={styles.errorContainer}>
-                    <MaterialIcons name="error-outline" size={18} color="#DC2626" />
-                    <Text style={styles.errorText}>{errorMessage}</Text>
+              ) : (
+                <View>
+                  <View style={styles.titleContainer}>
+                    <Text style={styles.title}>Choose Your Path</Text>
+                    <Text style={styles.subtitle}>Select how you want to use Rently today.</Text>
                   </View>
-                ) : null}
 
-                <View style={styles.rolesContainer}>
-                  {[
-                    { key: 'tenant', label: 'Tenant', desc: 'I am renting a property', icon: 'key', color: '#8B5CF6' },
-                    { key: 'owner', label: 'Owner', desc: 'I own/manage properties', icon: 'apartment', color: '#3B82F6' },
-                    { key: 'broker', label: 'Broker', desc: 'I facilitate transactions', icon: 'handshake', color: '#10B981' },
-                    { key: 'admin', label: 'Admin', desc: 'I manage the platform', icon: 'admin-panel-settings', color: '#F59E0B' },
-                  ].map((role) => (
-                    <TouchableOpacity
-                      key={role.key}
-                      style={[
-                        styles.roleCard,
-                        formData.role === role.key && styles.selectedRole,
-                      ]}
-                      onPress={() => selectRole(role.key)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.roleIcon, { backgroundColor: role.color + '15' }]}>
-                        <MaterialIcons name={role.icon} size={24} color={role.color} />
-                      </View>
-                      <View style={styles.roleContent}>
-                        <Text style={styles.roleTitle}>{role.label}</Text>
-                        <Text style={styles.roleDesc}>{role.desc}</Text>
-                      </View>
-                      {formData.role === role.key && (
-                        <MaterialIcons name="check-circle" size={20} color={role.color} />
-                      )}
-                    </TouchableOpacity>
-                  ))}
+                  {errorMessage ? (
+                    <View style={styles.errorContainer}>
+                      <MaterialIcons name="error-outline" size={18} color="#DC2626" />
+                      <Text style={styles.errorText}>{errorMessage}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.rolesContainer}>
+                    {ROLES.map((role) => {
+                      const isSelected = formData.role === role.key;
+                      return (
+                        <TouchableOpacity
+                          key={role.key}
+                          style={[styles.roleCard, isSelected && styles.selectedRole]}
+                          onPress={() => setFormData({ ...formData, role: role.key })}
+                          activeOpacity={0.8}
+                        >
+                          <View
+                            style={[
+                              styles.roleIcon,
+                              { backgroundColor: isSelected ? '#7C3AED' : '#F3ECE6' },
+                            ]}
+                          >
+                            <MaterialIcons
+                              name={role.icon}
+                              size={22}
+                              color={isSelected ? '#FFFFFF' : '#52525B'}
+                            />
+                          </View>
+                          <View style={styles.roleContent}>
+                            <Text style={[styles.roleTitle, isSelected && { color: '#6D28D9' }]}>
+                              {role.label}
+                            </Text>
+                            <Text style={styles.roleDesc}>{role.desc}</Text>
+                          </View>
+                          {isSelected ? (
+                            <MaterialIcons name="check-circle" size={22} color="#7C3AED" />
+                          ) : (
+                            <View style={styles.radioEmpty} />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
-              </>
-            )}
+              )}
 
-            <View style={styles.footer}>
-              <View style={styles.actionButtonsRow}>
-                {step === 2 && (
-                  <TouchableOpacity 
-                    style={styles.backButton} 
-                    onPress={() => setStep(1)}
-                    activeOpacity={0.8}
+              <View style={styles.footer}>
+                <TouchableOpacity onPress={handleNext} activeOpacity={0.85} disabled={isLoading}>
+                  <LinearGradient
+                    colors={['#8B5CF6', '#6D28D9']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[styles.nextButton, isLoading && { opacity: 0.7 }]}
                   >
-                    <MaterialIcons name="arrow-back" size={20} color="#64748B" />
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity 
-                  style={[styles.nextButton, isLoading && { opacity: 0.7 }, step === 2 && { flex: 1 }]} 
-                  onPress={handleNext} 
-                  activeOpacity={0.8}
-                  disabled={isLoading}
-                >
-                  <Text style={styles.nextText}>
-                    {isLoading ? 'Processing...' : (step === 1 ? 'Next Step' : 'Complete Registration')}
-                  </Text>
-                  {step === 1 && !isLoading && <MaterialIcons name="arrow-forward" size={20} color="#FFF" style={{ marginLeft: 8 }} />}
+                    <Text style={styles.nextText}>
+                      {isLoading
+                        ? 'Processing...'
+                        : step === 1
+                        ? 'Continue'
+                        : 'Complete Registration'}
+                    </Text>
+                    {!isLoading && (
+                      <MaterialIcons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                    )}
+                  </LinearGradient>
                 </TouchableOpacity>
-              </View>
 
-              <View style={styles.loginContainer}>
-                <Text style={styles.loginText}>
-                  Already have an account?{' '}
-                  <Text style={styles.loginLink} onPress={() => navigation.navigate('Login')}>
-                    Log in
+                <View style={styles.loginContainer}>
+                  <Text style={styles.loginText}>
+                    Already registered?{' '}
+                    <Text style={styles.loginLink} onPress={() => navigation.navigate('Login')}>
+                      Sign in
+                    </Text>
                   </Text>
-                </Text>
+                </View>
               </View>
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </LinearGradient>
   );
 };
@@ -273,53 +320,105 @@ const RegisterScreen = ({ navigation }) => {
 const fontFamilyInter = Platform.OS === 'web' ? '"Inter", sans-serif' : 'System';
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
-  },
+  container: { flex: 1 },
+  keyboardView: { flex: 1 },
   contentContainer: {
     flexGrow: 1,
-    justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    paddingBottom: 32,
+  },
+  shell: {
+    width: '100%',
+    maxWidth: 420,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  circleBackBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7DFD8',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepPill: {
+    backgroundColor: '#F3ECE6',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  stepPillText: {
+    fontFamily: fontFamilyInter,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#52525B',
+  },
+  progressBars: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 24,
+  },
+  progressSegment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E5DDD6',
+  },
+  progressActive: {
+    backgroundColor: '#7C3AED',
   },
   card: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderRadius: 16,
-    padding: 32,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 5,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderColor: '#EFE9E4',
+    shadowColor: '#6D28D9',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.06,
+    shadowRadius: 24,
+    elevation: 4,
   },
   titleContainer: {
-    marginBottom: 24,
-    alignItems: 'center',
+    marginBottom: 20,
   },
   title: {
     fontFamily: fontFamilyInter,
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#18181B',
     marginBottom: 6,
     letterSpacing: -0.5,
   },
   subtitle: {
     fontFamily: fontFamilyInter,
     fontSize: 14,
-    fontWeight: '400',
-    color: '#64748B',
-    textAlign: 'center',
+    color: '#71717A',
+    lineHeight: 20,
   },
-  form: {
-    marginBottom: 24,
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 13,
+    fontWeight: '500',
+    marginLeft: 8,
+    flex: 1,
   },
   inputGroup: {
     marginBottom: 16,
@@ -328,205 +427,130 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilyInter,
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
-    marginBottom: 6,
+    color: '#27272A',
+    marginBottom: 8,
   },
   input: {
-    fontFamily: fontFamilyInter,
-    height: 48,
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FAF7F5',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    fontSize: 14,
-    color: '#0F172A',
+    borderColor: '#E7DFD8',
+    borderRadius: 14,
+    height: 50,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: '#18181B',
   },
   phoneRow: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    backgroundColor: '#FAF7F5',
+    borderWidth: 1,
+    borderColor: '#E7DFD8',
+    borderRadius: 14,
+    height: 50,
+    overflow: 'hidden',
   },
   countryCodeContainer: {
-    height: 48,
-    width: 80,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    height: '100%',
     justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: '#F3ECE6',
+    borderRightWidth: 1,
+    borderRightColor: '#E7DFD8',
   },
   countryCodeText: {
-    fontFamily: fontFamilyInter,
-    fontSize: 14,
-    color: '#0F172A',
-    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#18181B',
+    minWidth: 32,
   },
   mobileInput: {
     flex: 1,
-  },
-  pinHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
+    height: '100%',
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: '#18181B',
   },
   rolesContainer: {
-    marginBottom: 16,
+    gap: 12,
   },
   roleCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#EFE9E4',
   },
   selectedRole: {
-    borderColor: '#8B5CF6',
-    backgroundColor: '#8B5CF60A',
-    borderWidth: 2,
+    borderColor: '#7C3AED',
+    backgroundColor: '#FAF7FF',
   },
   roleIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 14,
   },
   roleContent: {
     flex: 1,
-    marginLeft: 12,
+    marginRight: 10,
   },
   roleTitle: {
     fontFamily: fontFamilyInter,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#18181B',
+    marginBottom: 2,
   },
   roleDesc: {
     fontFamily: fontFamilyInter,
     fontSize: 12,
-    fontWeight: '500',
-    color: '#64748B',
-    marginTop: 2,
+    color: '#71717A',
+    lineHeight: 16,
+  },
+  radioEmpty: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#D4D4D8',
   },
   footer: {
-    alignItems: 'center',
-  },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    width: '100%',
-    marginBottom: 24,
-    gap: 12,
-  },
-  backButton: {
-    height: 52,
-    width: 52,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    marginTop: 24,
   },
   nextButton: {
-    flex: 1,
-    height: 52,
-    backgroundColor: '#8B5CF6',
-    borderRadius: 12,
+    height: 54,
+    borderRadius: 27,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
     elevation: 5,
   },
   nextText: {
     fontFamily: fontFamilyInter,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   loginContainer: {
+    marginTop: 18,
     alignItems: 'center',
   },
   loginText: {
-    fontFamily: fontFamilyInter,
-    fontSize: 13,
-    color: '#64748B',
+    fontSize: 14,
+    color: '#71717A',
   },
   loginLink: {
-    color: '#8B5CF6',
     fontWeight: '700',
-  },
-  errorContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    width: '100%',
-  },
-  errorText: {
-    fontFamily: fontFamilyInter,
-    color: '#DC2626',
-    marginLeft: 8,
-    fontSize: 13,
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-  successContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  iconContainer: {
-    marginBottom: 24,
-  },
-  successTitle: {
-    fontFamily: fontFamilyInter,
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 12,
-  },
-  successText: {
-    fontFamily: fontFamilyInter,
-    fontSize: 15,
-    color: '#64748B',
-    textAlign: 'center',
-    marginBottom: 32,
-    lineHeight: 22,
-  },
-  getStartedButton: {
-    height: 52,
-    backgroundColor: '#8B5CF6',
-    borderRadius: 12,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  getStartedText: {
-    fontFamily: fontFamilyInter,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginRight: 8,
+    color: '#7C3AED',
   },
 });
 

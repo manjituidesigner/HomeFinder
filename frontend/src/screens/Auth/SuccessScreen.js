@@ -1,6 +1,6 @@
-// Success Screen
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { setAuthSession } from '../../services/authStorage';
 
@@ -20,107 +20,134 @@ const SuccessScreen = ({ navigation, route }) => {
     : 'Member';
 
   return (
-    <View style={styles.container}>
-      <View style={styles.iconContainer}>
-        <MaterialIcons name="check-circle" size={80} color="#8B5CF6" />
-      </View>
-      <Text style={styles.title}>
-        {user?.name ? `Welcome, ${user.name}!` : 'Welcome to Rently!'}
-      </Text>
-      <View style={styles.roleBadge}>
-        <Text style={styles.roleBadgeText}>{roleLabel} Account Verified</Text>
-      </View>
-      <Text style={styles.text}>
-        Thank you for joining our community. Your account is verified and ready to get started.
-      </Text>
-      <TouchableOpacity style={styles.getStartedButton} onPress={handleGetStarted}>
-        <Text style={styles.getStartedText}>Get Started</Text>
-        <MaterialIcons name="arrow-forward" size={24} color="#FFFFFF" />
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.viewProfileButton} onPress={handleGetStarted}>
-        <Text style={styles.viewProfileText}>View my profile</Text>
-      </TouchableOpacity>
-      <View style={styles.indicator} />
-    </View>
+    <LinearGradient
+      colors={['#FDFBF9', '#F5F0FF', '#EFE8FF']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.container}
+    >
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.card}>
+          <LinearGradient colors={['#8B5CF6', '#6D28D9']} style={styles.iconCircle}>
+            <MaterialIcons name="check" size={44} color="#FFFFFF" />
+          </LinearGradient>
+
+          <Text style={styles.title}>
+            {user?.name ? `Welcome, ${user.name}!` : 'Welcome to Rently!'}
+          </Text>
+
+          <View style={styles.roleBadge}>
+            <MaterialIcons name="verified" size={14} color="#6D28D9" />
+            <Text style={styles.roleBadgeText}>{roleLabel} Account Verified</Text>
+          </View>
+
+          <Text style={styles.text}>
+            Thank you for joining Rently. Your account is verified and ready to get started.
+          </Text>
+
+          <TouchableOpacity onPress={handleGetStarted} activeOpacity={0.85} style={{ width: '100%' }}>
+            <LinearGradient
+              colors={['#8B5CF6', '#6D28D9']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.getStartedButton}
+            >
+              <Text style={styles.getStartedText}>Get Started</Text>
+              <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" />
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1 },
+  safeArea: {
     flex: 1,
-    backgroundColor: '#F5F3FF',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: 20,
   },
-  iconContainer: {
-    marginBottom: 40,
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#EFE9E4',
+    shadowColor: '#6D28D9',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 28,
+    elevation: 6,
+  },
+  iconCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 6,
   },
   title: {
-    fontSize: 36,
-    fontWeight: '900',
-    color: '#000000',
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#18181B',
     textAlign: 'center',
-    lineHeight: 42,
-    marginBottom: 14,
+    marginBottom: 12,
+    letterSpacing: -0.5,
   },
   roleBadge: {
-    backgroundColor: '#EDE9FE',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F0FF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
-    marginBottom: 20,
+    marginBottom: 18,
   },
   roleBadgeText: {
     color: '#6D28D9',
     fontSize: 13,
     fontWeight: '700',
+    marginLeft: 6,
   },
   text: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#64748B',
+    fontSize: 14,
+    color: '#71717A',
     textAlign: 'center',
-    lineHeight: 22.4,
-    marginBottom: 48,
-    maxWidth: 300,
+    lineHeight: 21,
+    marginBottom: 28,
   },
   getStartedButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 64,
-    backgroundColor: '#8B5CF6',
-    borderRadius: 32,
-    paddingHorizontal: 32,
-    marginBottom: 16,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    height: 54,
+    borderRadius: 27,
+    paddingHorizontal: 28,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
     elevation: 5,
   },
   getStartedText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
     marginRight: 8,
-  },
-  viewProfileButton: {
-    paddingVertical: 8,
-  },
-  viewProfileText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  indicator: {
-    width: 128,
-    height: 6,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 3,
-    alignSelf: 'center',
-    marginBottom: 8,
   },
 });
 
