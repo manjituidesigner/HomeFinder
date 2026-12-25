@@ -55,8 +55,13 @@ exports.signupInitiate = async (req, res) => {
       }
     }
 
-    await sendOTP(normalizedPhone);
-    res.status(200).json({ message: 'OTP sent successfully', phone: normalizedPhone, otpSent: true });
+    const otpResult = await sendOTP(normalizedPhone);
+    res.status(200).json({
+      message: 'OTP sent successfully',
+      phone: normalizedPhone,
+      otpSent: true,
+      otpStatus: otpResult?.status,
+    });
   } catch (error) {
     console.error('[Signup Initiate Error]:', error);
     res.status(500).json({ error: error.message || 'Server error during signup initiate' });
@@ -152,8 +157,12 @@ exports.forgotPasswordInitiate = async (req, res) => {
     const result = await query('SELECT id FROM users WHERE phone = $1 LIMIT 1', [phoneCheck.phone]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'No user found with this phone number' });
 
-    await sendOTP(phoneCheck.phone);
-    res.json({ message: 'OTP sent for password reset', phone: phoneCheck.phone });
+    const otpResult = await sendOTP(phoneCheck.phone);
+    res.json({
+      message: 'OTP sent for password reset',
+      phone: phoneCheck.phone,
+      otpStatus: otpResult?.status,
+    });
   } catch (error) {
     console.error('[Forgot Password Error]:', error);
     res.status(500).json({ error: 'Failed to initiate password reset' });
