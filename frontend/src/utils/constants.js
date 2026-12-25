@@ -4,11 +4,11 @@ import { Platform } from 'react-native';
 const ENV_API_URL = process.env.EXPO_PUBLIC_API_URL || process.env.REACT_APP_API_URL;
 
 const getDevApiUrl = () => {
-  return 'https://backend-psi-puce-37.vercel.app/api';
+  return 'https://home-finder-lac.vercel.app/api';
 };
 
 const DEFAULT_DEV_API_URL = getDevApiUrl();
-const DEFAULT_PROD_API_URL = 'https://backend-psi-puce-37.vercel.app/api';
+const DEFAULT_PROD_API_URL = 'https://home-finder-lac.vercel.app/api';
 let isProdEnv = process.env.NODE_ENV === 'production';
 
 if (typeof window !== 'undefined' && window.location) {
