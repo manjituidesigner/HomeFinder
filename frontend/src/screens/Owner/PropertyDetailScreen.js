@@ -10,21 +10,21 @@ import PropertyHistoryTab from './tabs/PropertyHistoryTab';
 
 const { width } = Dimensions.get('window');
 
-// Colors from the Tailwind config
+// Colors matching the modern Rently gradient theme
 const colors = {
-  background: '#faf8ff',
+  background: '#FDFBF9',
   surfaceLowest: '#ffffff',
-  surfaceHigh: '#e2e7ff',
-  onSurface: '#131b2e',
-  onSurfaceVariant: '#424656',
-  outline: '#727687',
-  outlineVariant: '#c2c6d8',
-  primary: '#0050cb',
-  primaryGradientStart: '#0066FF',
-  primaryGradientEnd: '#00D1FF',
-  primaryContainer: '#0066ff',
-  error: '#ba1a1a',
-  errorContainer: '#ffdad6',
+  surfaceHigh: '#F5F0FF',
+  onSurface: '#18181B',
+  onSurfaceVariant: '#52525B',
+  outline: '#71717A',
+  outlineVariant: '#E7DFD8',
+  primary: '#6D28D9',
+  primaryGradientStart: '#8B5CF6',
+  primaryGradientEnd: '#6D28D9',
+  primaryContainer: '#7C3AED',
+  error: '#DC2626',
+  errorContainer: '#FEE2E2',
 };
 
 const PropertyDetailScreen = ({ route, navigation }) => {

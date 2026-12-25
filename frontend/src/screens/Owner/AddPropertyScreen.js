@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, SafeAreaView, Platform, Image, Modal, TouchableWithoutFeedback, ActivityIndicator } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { createPropertyWithImages, updateProperty } from '../../services/propertyService';
@@ -173,21 +174,43 @@ const AddPropertyScreen = ({ navigation, route }) => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <MaterialIcons name="keyboard-arrow-left" size={28} color="#0F172A" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditMode ? 'Edit Property' : 'Add New Property'}</Text>
-        <View style={{ width: 28 }} /> 
-      </View>
-
-      <View style={styles.progressContainer}>
-        <Text style={styles.stepCounter}>Step {currentStep} of {totalSteps}</Text>
-        <View style={styles.progressBarBg}>
-          <View style={[styles.progressBarFill, { width: `${progressPercentage}%` }]} />
+    <LinearGradient
+      colors={['#FDFBF9', '#F5F0FF', '#EFE8FF']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ flex: 1 }}
+    >
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <MaterialIcons name="arrow-back" size={20} color="#18181B" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>{isEditMode ? 'Edit Property' : 'Add New Property'}</Text>
+          <View style={styles.stepBadge}>
+            <Text style={styles.stepBadgeText}>Step {currentStep}/{totalSteps}</Text>
+          </View>
         </View>
-      </View>
+
+        <View style={styles.stepTabsRow}>
+          {[
+            { id: 1, label: '1. Basic' },
+            { id: 2, label: '2. Rent' },
+            { id: 3, label: '3. Amenities' },
+            { id: 4, label: '4. Rules' },
+          ].map((tab) => {
+            const active = currentStep === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={[styles.stepTabPill, active && styles.stepTabPillActive]}
+                onPress={() => setCurrentStep(tab.id)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.stepTabText, active && styles.stepTabTextActive]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
@@ -440,117 +463,143 @@ const AddPropertyScreen = ({ navigation, route }) => {
           <TouchableOpacity style={[styles.backBtn, currentStep === 1 && { opacity: 0.5 }]} onPress={handleBack} disabled={currentStep === 1}>
             <Text style={styles.backBtnText}>Back</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.nextBtn, isPublishing && { opacity: 0.7 }]} onPress={currentStep < totalSteps ? handleNext : handlePublish} disabled={isPublishing}>
-            {isPublishing && currentStep === totalSteps ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <Text style={styles.nextBtnText}>{currentStep < totalSteps ? 'Next' : (isEditMode ? 'Update' : 'Publish')}</Text>
-            )}
+          <TouchableOpacity onPress={currentStep < totalSteps ? handleNext : handlePublish} disabled={isPublishing} activeOpacity={0.85}>
+            <LinearGradient
+              colors={['#8B5CF6', '#6D28D9']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={[styles.nextBtn, isPublishing && { opacity: 0.7 }]}
+            >
+              {isPublishing && currentStep === totalSteps ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.nextBtnText}>{currentStep < totalSteps ? 'Next' : (isEditMode ? 'Update Property' : 'Publish Property')}</Text>
+              )}
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingTop: Platform.OS === 'android' ? 40 : 16, paddingBottom: 16,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16, paddingTop: Platform.OS === 'android' ? 40 : 12, paddingBottom: 12,
   },
-  backButton: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A', textAlign: 'center' },
-  
-  progressContainer: { paddingHorizontal: 20, paddingBottom: 16, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  stepCounter: { fontSize: 12, fontWeight: '500', color: '#2596be', marginBottom: 8 },
-  progressBarBg: { height: 3, backgroundColor: '#E2E8F0', width: '100%', borderRadius: 2 },
-  progressBarFill: { height: '100%', backgroundColor: '#2596be', borderRadius: 2 },
-  
-  scrollView: { flex: 1, backgroundColor: '#FFFFFF' },
-  scrollContent: { padding: 20, paddingBottom: 100 },
-  
-  stepContent: { backgroundColor: '#FFFFFF' },
-  stepHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
-  stepVerticalLine: { width: 4, height: 20, backgroundColor: '#2596be', marginRight: 8, borderRadius: 2 },
-  stepTitle: { fontSize: 20, fontWeight: '700', color: '#0F172A' },
-  
-  inputGroup: { marginBottom: 20 },
-  label: { fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 8 },
+  backButton: {
+    width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#E7DFD8', justifyContent: 'center', alignItems: 'center',
+  },
+  headerTitle: { fontSize: 17, fontWeight: '800', color: '#18181B', textAlign: 'center' },
+  stepBadge: {
+    backgroundColor: '#F3ECE6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14,
+  },
+  stepBadgeText: { fontSize: 11, fontWeight: '700', color: '#6D28D9' },
+  stepTabsRow: {
+    flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12, gap: 6,
+  },
+  stepTabPill: {
+    flex: 1, paddingVertical: 7, borderRadius: 16, backgroundColor: '#F3ECE6', alignItems: 'center',
+  },
+  stepTabPillActive: {
+    backgroundColor: '#7C3AED',
+  },
+  stepTabText: { fontSize: 11, fontWeight: '600', color: '#52525B' },
+  stepTabTextActive: { color: '#FFFFFF', fontWeight: '700' },
+
+  scrollView: { flex: 1 },
+  scrollContent: { padding: 16, paddingBottom: 110 },
+
+  stepContent: {
+    backgroundColor: '#FFFFFF', borderRadius: 22, padding: 20,
+    borderWidth: 1, borderColor: '#EFE9E4',
+    shadowColor: '#6D28D9', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 3,
+  },
+  stepHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
+  stepVerticalLine: { width: 4, height: 20, backgroundColor: '#7C3AED', marginRight: 8, borderRadius: 2 },
+  stepTitle: { fontSize: 18, fontWeight: '800', color: '#18181B' },
+
+  inputGroup: { marginBottom: 16 },
+  label: { fontSize: 13, fontWeight: '700', color: '#27272A', marginBottom: 6 },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FAF7F5',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
+    borderColor: '#E7DFD8',
+    borderRadius: 12,
     paddingHorizontal: 14,
-    height: 48,
+    height: 46,
     fontSize: 14,
-    color: '#0F172A',
+    color: '#18181B',
   },
   dropdownButton: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FAF7F5',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    height: 48,
+    borderColor: '#E7DFD8',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  dropdownText: { fontSize: 13, color: '#0F172A', flex: 1 },
+  dropdownText: { fontSize: 13, color: '#18181B', flex: 1 },
   row: { flexDirection: 'row' },
-  
-  imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+
+  imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   imageUploadBtn: {
-    width: '30%', aspectRatio: 1, borderWidth: 1, borderColor: '#2596be', borderStyle: 'dashed', borderRadius: 8,
-    justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF',
+    width: '30%', aspectRatio: 1, borderWidth: 1.5, borderColor: '#A78BFA', borderStyle: 'dashed', borderRadius: 14,
+    justifyContent: 'center', alignItems: 'center', backgroundColor: '#FAF7FF',
   },
-  imageUploadText: { fontSize: 12, fontWeight: '500', color: '#2596be', marginTop: 4 },
-  imagePreviewBox: { width: '30%', aspectRatio: 1, borderRadius: 8, backgroundColor: '#F8FAFC', overflow: 'hidden' },
+  imageUploadText: { fontSize: 11, fontWeight: '700', color: '#6D28D9', marginTop: 4 },
+  imagePreviewBox: { width: '30%', aspectRatio: 1, borderRadius: 14, backgroundColor: '#FAF7F5', overflow: 'hidden' },
   imagePreview: { width: '100%', height: '100%', resizeMode: 'cover' },
-  removeImageBtn: { position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 12, padding: 4 },
-  
+  removeImageBtn: { position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, padding: 4 },
+
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#F8FAFC', borderRadius: 16,
-    borderWidth: 1, borderColor: '#E2E8F0',
+    paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#FAF7F5', borderRadius: 18,
+    borderWidth: 1, borderColor: '#E7DFD8',
   },
-  chipActive: { backgroundColor: '#2596be', borderColor: '#2596be' },
-  chipText: { fontSize: 13, fontWeight: '500', color: '#475569' },
-  chipTextActive: { color: '#FFFFFF', fontWeight: '600' },
-  
+  chipActive: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
+  chipText: { fontSize: 12, fontWeight: '600', color: '#52525B' },
+  chipTextActive: { color: '#FFFFFF', fontWeight: '700' },
+
   bottomBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#FFFFFF',
-    borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingHorizontal: 20, paddingVertical: 12,
+    borderTopWidth: 1, borderTopColor: '#EFE9E4', paddingHorizontal: 16, paddingVertical: 12,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingBottom: Platform.OS === 'ios' ? 32 : 12,
+    paddingBottom: Platform.OS === 'ios' ? 28 : 12,
   },
-  draftBtn: { paddingVertical: 12, paddingHorizontal: 8 },
-  draftBtnText: { color: '#64748B', fontWeight: '500', fontSize: 14 },
-  
-  bottomNavRight: { flexDirection: 'row', gap: 12 },
+  draftBtn: {
+    paddingVertical: 11, paddingHorizontal: 16, backgroundColor: '#F3ECE6', borderRadius: 22,
+  },
+  draftBtnText: { color: '#27272A', fontWeight: '700', fontSize: 13 },
+
+  bottomNavRight: { flexDirection: 'row', gap: 8 },
   backBtn: {
-    paddingVertical: 12, paddingHorizontal: 24, backgroundColor: '#F8FAFC', borderRadius: 24,
+    paddingVertical: 11, paddingHorizontal: 18, backgroundColor: '#FAF7F5', borderRadius: 22, borderWidth: 1, borderColor: '#E7DFD8',
   },
-  backBtnText: { color: '#64748B', fontWeight: '600', fontSize: 14 },
+  backBtnText: { color: '#52525B', fontWeight: '700', fontSize: 13 },
   nextBtn: {
-    paddingVertical: 12, paddingHorizontal: 32, backgroundColor: '#2596be', borderRadius: 24,
+    paddingVertical: 11, paddingHorizontal: 24, borderRadius: 22,
   },
-  nextBtnText: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
+  nextBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 40 },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A', marginBottom: 16, textAlign: 'center' },
-  modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  modalOptionText: { fontSize: 16, color: '#334155' },
-  customChargeCard: { backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+  modalContent: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 40 },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181B', marginBottom: 16, textAlign: 'center' },
+  modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F4EFEA' },
+  modalOptionText: { fontSize: 16, color: '#27272A' },
+  customChargeCard: { backgroundColor: '#FAF7F5', padding: 12, borderRadius: 14, marginBottom: 12, borderWidth: 1, borderColor: '#E7DFD8' },
   removeChargeBtn: { padding: 4 },
   customAmenityInputRow: { flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: 4 },
-  addCustomAmenityBtn: { backgroundColor: '#2596be', padding: 8, borderRadius: 8, marginLeft: 8 },
-  addChargeBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12, backgroundColor: '#F0F9FF', borderRadius: 16, borderWidth: 1, borderColor: '#BAE6FD', marginTop: 4 },
-  addChargeText: { fontSize: 13, fontWeight: '600', color: '#2596be', marginLeft: 4 },
+  addCustomAmenityBtn: { backgroundColor: '#7C3AED', padding: 8, borderRadius: 10, marginLeft: 8 },
+  addChargeBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 14, backgroundColor: '#F5F0FF', borderRadius: 16, borderWidth: 1, borderColor: '#DDD6FE', marginTop: 4 },
+  addChargeText: { fontSize: 13, fontWeight: '700', color: '#6D28D9', marginLeft: 4 },
 });
 
 export default AddPropertyScreen;
